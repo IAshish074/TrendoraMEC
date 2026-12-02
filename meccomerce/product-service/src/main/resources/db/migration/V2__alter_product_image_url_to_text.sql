@@ -1,1 +1,2 @@
 ALTER TABLE product_images ALTER COLUMN url TYPE TEXT;
+
