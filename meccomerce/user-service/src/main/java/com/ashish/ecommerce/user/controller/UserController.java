@@ -35,7 +35,11 @@ public class UserController {
         if (principal == null) {
             throw new ApiException("Unauthorized user principal", 401);
         }
-        UserProfileResponse response = userProfileService.getOrCreateProfile(principal.getUserId(), principal.getEmail(), "User");
+        String primaryRole = (principal.getRoles() != null && principal.getRoles().contains("ROLE_ADMIN"))
+                ? "ROLE_ADMIN"
+                : "ROLE_USER";
+        UserProfileResponse response = userProfileService.getOrCreateProfile(
+                principal.getUserId(), principal.getEmail(), "User", primaryRole);
         return ResponseEntity.ok(response);
     }
 

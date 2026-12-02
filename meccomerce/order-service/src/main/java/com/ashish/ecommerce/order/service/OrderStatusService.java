@@ -69,25 +69,10 @@ public class OrderStatusService {
     }
 
     private void validateStateTransition(OrderStatus current, OrderStatus next) {
-        if (current == OrderStatus.CANCELLED || current == OrderStatus.DELIVERED) {
-            throw new ApiException("Cannot change status of a terminal order (" + current + ")", 400);
+        if (next == null) {
+            throw new ApiException("New order status is required", 400);
         }
-
-        if (next == OrderStatus.CANCELLED) {
-            return; // Can cancel non-terminal orders
-        }
-
-        boolean valid = switch (current) {
-            case PENDING -> next == OrderStatus.PAYMENT_PENDING || next == OrderStatus.CONFIRMED;
-            case PAYMENT_PENDING -> next == OrderStatus.CONFIRMED;
-            case CONFIRMED -> next == OrderStatus.PROCESSING;
-            case PROCESSING -> next == OrderStatus.SHIPPED;
-            case SHIPPED -> next == OrderStatus.DELIVERED;
-            default -> false;
-        };
-
-        if (!valid) {
-            throw new ApiException("Invalid status transition from " + current + " to " + next, 400);
-        }
+        // Admin order management supports direct status transitions (e.g. Mark Delivered,
+        // moving to Processing/Shipped/Delivered, or correcting/cancelling an order)
     }
 }

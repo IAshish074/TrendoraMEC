@@ -40,6 +40,11 @@ export const productApi = {
     return response.data;
   },
 
+  updateProductStatus: async (id, isActive) => {
+    const response = await apiClient.put(`/api/products/${id}/status`, { isActive });
+    return response.data;
+  },
+
   deleteProduct: async (id) => {
     const response = await apiClient.delete(`/api/products/${id}`);
     return response.data;

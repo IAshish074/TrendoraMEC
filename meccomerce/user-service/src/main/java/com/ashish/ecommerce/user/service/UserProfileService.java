@@ -23,13 +23,19 @@ public class UserProfileService {
 
     @Transactional
     public UserProfileResponse getOrCreateProfile(Long userId, String email, String name) {
+        return getOrCreateProfile(userId, email, name, "ROLE_USER");
+    }
+
+    @Transactional
+    public UserProfileResponse getOrCreateProfile(Long userId, String email, String name, String role) {
+        String resolvedRole = (role != null && !role.isBlank()) ? role : "ROLE_USER";
         UserProfile profile = userProfileRepository.findByUserId(userId)
                 .orElseGet(() -> userProfileRepository.save(
                         UserProfile.builder()
                                 .userId(userId)
                                 .email(email != null ? email : "user" + userId + "@example.com")
                                 .name(name != null ? name : "User")
-                                .role("ROLE_USER")
+                                .role(resolvedRole)
                                 .build()
                 ));
         return mapToResponse(profile);

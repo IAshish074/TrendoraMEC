@@ -108,6 +108,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_ADMIN_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
       JWT_PUBLIC_KEY_BASE64: ${JWT_PUBLIC_KEY_BASE64}
+      AUTH_SERVICE_URL: http://auth-service:8081
     depends_on:
       postgres:
         condition: service_healthy

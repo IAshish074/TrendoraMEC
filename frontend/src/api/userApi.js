@@ -16,6 +16,11 @@ export const userApi = {
     return response.data;
   },
 
+  createUser: async (data) => {
+    const response = await apiClient.post("/api/users", data);
+    return response.data;
+  },
+
   updateUserRole: async (id, role) => {
     const response = await apiClient.put(`/api/users/${id}/role`, { role });
     return response.data;

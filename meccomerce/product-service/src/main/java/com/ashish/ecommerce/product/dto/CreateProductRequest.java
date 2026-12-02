@@ -1,5 +1,6 @@
 package com.ashish.ecommerce.product.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -37,13 +38,19 @@ public class CreateProductRequest {
 
     private Long categoryId;
 
+    private String category;
+
     private String gender;
 
     private List<String> sizes;
 
     private List<String> colors;
 
+    @JsonAlias({"featured", "isFeatured"})
     private boolean isFeatured;
+
+    @JsonAlias({"active", "isActive"})
+    private Boolean isActive;
 
     private List<String> imageUrls;
 }

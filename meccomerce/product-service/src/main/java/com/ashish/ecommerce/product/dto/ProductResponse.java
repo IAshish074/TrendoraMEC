@@ -1,5 +1,6 @@
 package com.ashish.ecommerce.product.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -26,7 +27,9 @@ public class ProductResponse {
     private String gender;
     private List<String> sizes;
     private List<String> colors;
+    @JsonProperty("isFeatured")
     private boolean isFeatured;
+    @JsonProperty("isActive")
     private boolean isActive;
     private List<ProductImageDto> images;
 }

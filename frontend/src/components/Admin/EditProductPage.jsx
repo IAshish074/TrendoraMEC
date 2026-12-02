@@ -3,13 +3,14 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import productApi from "../../api/productApi";
 
 const productSchema = z.object({
   name: z.string().min(1, "Product name is required"),
   description: z.string().min(5, "Description must be at least 5 characters"),
-  price: z.coerce.number().min(0, "Price must be greater than or equal to 0"),
+  price: z.coerce.number().positive("Price must be greater than 0"),
   countInStock: z.coerce.number().min(0, "Stock count must be 0 or greater"),
   sku: z.string().optional(),
   category: z.string().optional(),
@@ -19,17 +20,20 @@ const productSchema = z.object({
   sizes: z.string().optional(),
   colors: z.string().optional(),
   imageUrl: z.string().optional(),
+  status: z.enum(["ACTIVE", "INACTIVE"]).default("ACTIVE"),
 });
 
 const EditProductPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const isEditing = !!id && id !== "new";
 
   const {
     register,
     handleSubmit,
     setValue,
+    getValues,
     formState: { errors, isSubmitting, isLoading },
   } = useForm({
     resolver: zodResolver(productSchema),
@@ -46,6 +50,7 @@ const EditProductPage = () => {
       sizes: "",
       colors: "",
       imageUrl: "",
+      status: "ACTIVE",
     },
   });
 
@@ -60,10 +65,12 @@ const EditProductPage = () => {
             setValue("price", data.price || 0);
             setValue("countInStock", data.countInStock || 0);
             setValue("sku", data.sku || "");
-            setValue("category", data.category || "");
+            setValue("category", data.categoryName || data.category || "");
             setValue("brand", data.brand || "");
             setValue("material", data.material || "");
             setValue("gender", data.gender || "");
+            const active = data.isActive ?? data.active ?? true;
+            setValue("status", active ? "ACTIVE" : "INACTIVE");
             setValue(
               "sizes",
               Array.isArray(data.sizes) ? data.sizes.join(", ") : data.sizes || ""
@@ -87,28 +94,38 @@ const EditProductPage = () => {
   }, [id, isEditing, setValue]);
 
   const onSubmit = async (data) => {
+    const parsedImageUrls = data.imageUrl
+      ? data.imageUrl
+          .split(",")
+          .map((url) => url.trim())
+          .filter(Boolean)
+      : [];
+
+    const resolvedSku =
+      data.sku && data.sku.trim()
+        ? data.sku.trim()
+        : !isEditing
+        ? `SKU-${Date.now()}`
+        : undefined;
+
     const formattedData = {
       name: data.name,
       description: data.description,
       price: Number(data.price),
       countInStock: Number(data.countInStock),
-      sku: data.sku,
+      ...(resolvedSku ? { sku: resolvedSku } : {}),
       category: data.category,
       brand: data.brand,
       material: data.material,
       gender: data.gender,
+      isActive: data.status === "ACTIVE",
       sizes: data.sizes
         ? data.sizes.split(",").map((s) => s.trim()).filter(Boolean)
         : [],
       colors: data.colors
         ? data.colors.split(",").map((c) => c.trim()).filter(Boolean)
         : [],
-      images: data.imageUrl
-        ? data.imageUrl
-            .split(",")
-            .map((url) => ({ url: url.trim() }))
-            .filter((img) => img.url)
-        : [],
+      imageUrls: parsedImageUrls,
     };
 
     try {
@@ -119,6 +136,8 @@ const EditProductPage = () => {
         await productApi.createProduct(formattedData);
         toast.success("Product created successfully!");
       }
+      await queryClient.invalidateQueries({ queryKey: ["adminProducts"] });
+      await queryClient.invalidateQueries({ queryKey: ["products"] });
       navigate("/admin/products");
     } catch (err) {
       toast.error(
@@ -254,7 +273,7 @@ const EditProductPage = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">Brand</label>
             <input
@@ -273,6 +292,17 @@ const EditProductPage = () => {
               className="w-full p-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-black"
               placeholder="e.g. 100% Organic Cotton"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Status</label>
+            <select
+              {...register("status")}
+              className="w-full p-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-black bg-white"
+            >
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+            </select>
           </div>
         </div>
 
@@ -317,7 +347,7 @@ const EditProductPage = () => {
                   }
                   const reader = new FileReader();
                   reader.onloadend = () => {
-                    const currentUrls = register("imageUrl").value;
+                    const currentUrls = getValues("imageUrl");
                     const newUrls = currentUrls ? `${currentUrls}, ${reader.result}` : reader.result;
                     setValue("imageUrl", newUrls);
                     toast.success("Image file attached successfully!");

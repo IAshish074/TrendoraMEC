@@ -5,7 +5,6 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import userApi from "../../api/userApi";
-import authApi from "../../api/authApi";
 
 const addUserSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -61,15 +60,23 @@ const UserManagement = () => {
 
   const handleAddUser = async (data) => {
     try {
-      await authApi.register({
+      const createdUser = await userApi.createUser({
         name: data.name,
         email: data.email,
         password: data.password,
         role: data.role,
       });
+      if (createdUser) {
+        queryClient.setQueryData(["adminUsers"], (old) => {
+          const list = Array.isArray(old) ? old : old?.content || [];
+          const createdId = createdUser.userId ?? createdUser.id ?? createdUser._id;
+          const exists = list.some((item) => (item.userId ?? item.id ?? item._id) === createdId);
+          return exists ? list : [...list, createdUser];
+        });
+      }
       toast.success("User added successfully!");
       reset();
-      queryClient.invalidateQueries({ queryKey: ["adminUsers"] });
+      await queryClient.invalidateQueries({ queryKey: ["adminUsers"] });
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to add user.");
     }
@@ -178,9 +185,9 @@ const UserManagement = () => {
               </tr>
             </thead>
             <tbody>
-              {users.length > 0 ? (
-                users.map((u) => {
-                  const userId = u.id || u._id;
+              {(Array.isArray(users) ? users : users?.content || []).length > 0 ? (
+                (Array.isArray(users) ? users : users?.content || []).map((u) => {
+                  const userId = u.userId ?? u.id ?? u._id;
                   const currentRole = u.role?.toUpperCase().includes("ADMIN")
                     ? "ROLE_ADMIN"
                     : "ROLE_USER";

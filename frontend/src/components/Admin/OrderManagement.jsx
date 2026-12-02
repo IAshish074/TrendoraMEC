@@ -15,7 +15,16 @@ const OrderManagement = () => {
 
   const updateStatusMutation = useMutation({
     mutationFn: ({ orderId, status }) => orderApi.updateOrderStatus(orderId, status),
-    onSuccess: () => {
+    onSuccess: (updatedOrder) => {
+      if (updatedOrder) {
+        queryClient.setQueryData(["adminOrders"], (old) => {
+          const list = Array.isArray(old) ? old : old?.content || [];
+          const updatedId = updatedOrder.id || updatedOrder.orderId || updatedOrder._id;
+          return list.map((o) =>
+            (o.id || o.orderId || o._id) === updatedId ? updatedOrder : o
+          );
+        });
+      }
       toast.success("Order status updated!");
       queryClient.invalidateQueries({ queryKey: ["adminOrders"] });
     },
@@ -27,6 +36,8 @@ const OrderManagement = () => {
   const handleStatusChange = (orderId, newStatus) => {
     updateStatusMutation.mutate({ orderId, status: newStatus });
   };
+
+  const orderList = Array.isArray(orders) ? orders : orders?.content || [];
 
   return (
     <div className="max-w-7xl mx-auto p-6">
@@ -50,8 +61,8 @@ const OrderManagement = () => {
             </thead>
 
             <tbody>
-              {orders.length > 0 ? (
-                orders.map((order) => {
+              {orderList.length > 0 ? (
+                orderList.map((order) => {
                   const orderId = order.id || order.orderId || order._id;
                   return (
                     <tr key={orderId} className="border-b hover:bg-gray-50">
@@ -61,12 +72,14 @@ const OrderManagement = () => {
 
                       <td className="p-4">
                         <div className="font-semibold text-gray-900">
-                          {order.userName || "Customer"}
+                          {order.userName || order.shippingAddress?.recipientName || "Customer"}
                         </div>
                         <div className="text-xs text-gray-400">{order.userEmail}</div>
                       </td>
 
-                      <td className="p-4 font-bold text-gray-900">${order.totalPrice}</td>
+                      <td className="p-4 font-bold text-gray-900">
+                        ${order.totalPrice ?? order.totalAmount ?? 0}
+                      </td>
 
                       <td className="p-4">
                         <PaymentStatusBadge status={order.paymentStatus} isPaid={order.isPaid} />

@@ -8,8 +8,35 @@ const ProductManagement = () => {
   const queryClient = useQueryClient();
 
   const { data: products = [], isLoading } = useQuery({
-    queryKey: ["adminProducts"],
-    queryFn: () => productApi.getProducts(),
+    queryKey: ["adminProducts", "all"],
+    queryFn: () => productApi.getProducts({ includeInactive: true }),
+  });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ id, isActive }) => productApi.updateProductStatus(id, isActive),
+    onSuccess: (updatedProduct) => {
+      if (updatedProduct) {
+        queryClient.setQueryData(["adminProducts", "all"], (old) => {
+          const list = Array.isArray(old)
+            ? old
+            : Array.isArray(old?.content)
+            ? old.content
+            : Array.isArray(old?.data)
+            ? old.data
+            : [];
+          const updatedId = updatedProduct.id || updatedProduct._id;
+          return list.map((p) =>
+            (p.id || p._id) === updatedId ? updatedProduct : p
+          );
+        });
+      }
+      toast.success("Product status updated!");
+      queryClient.invalidateQueries({ queryKey: ["adminProducts"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || "Failed to update product status.");
+    },
   });
 
   const deleteProductMutation = useMutation({
@@ -17,11 +44,16 @@ const ProductManagement = () => {
     onSuccess: () => {
       toast.success("Product deleted successfully!");
       queryClient.invalidateQueries({ queryKey: ["adminProducts"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
     },
     onError: (err) => {
       toast.error(err.response?.data?.message || "Failed to delete product.");
     },
   });
+
+  const handleStatusChange = (id, value) => {
+    updateStatusMutation.mutate({ id, isActive: value === "ACTIVE" });
+  };
 
   const handleDelete = (id) => {
     if (window.confirm("Are you sure you want to delete this product?")) {
@@ -62,6 +94,7 @@ const ProductManagement = () => {
                 <th className="py-3 px-4">Price</th>
                 <th className="py-3 px-4">SKU</th>
                 <th className="py-3 px-4">Category</th>
+                <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">Actions</th>
               </tr>
             </thead>
@@ -70,6 +103,7 @@ const ProductManagement = () => {
               {productList.length > 0 ? (
                 productList.map((product) => {
                   const prodId = product.id || product._id;
+                  const isActive = product.isActive ?? product.active ?? true;
                   return (
                     <tr key={prodId} className="border-b hover:bg-gray-50">
                       <td className="p-4 font-semibold text-gray-900 whitespace-nowrap">
@@ -77,7 +111,22 @@ const ProductManagement = () => {
                       </td>
                       <td className="p-4 font-medium text-gray-900">${product.price}</td>
                       <td className="p-4">{product.sku || "N/A"}</td>
-                      <td className="p-4">{product.category || "N/A"}</td>
+                      <td className="p-4">{product.categoryName || product.category || "N/A"}</td>
+                      <td className="p-4">
+                        <select
+                          value={isActive ? "ACTIVE" : "INACTIVE"}
+                          onChange={(e) => handleStatusChange(prodId, e.target.value)}
+                          disabled={updateStatusMutation.isPending}
+                          className={`p-1.5 border rounded text-xs font-semibold focus:outline-none ${
+                            isActive
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-gray-100 text-gray-600 border-gray-300"
+                          }`}
+                        >
+                          <option value="ACTIVE">Active</option>
+                          <option value="INACTIVE">Inactive</option>
+                        </select>
+                      </td>
                       <td className="p-4 flex items-center space-x-2">
                         <Link
                           to={`/admin/products/${prodId}/edit`}
@@ -97,7 +146,7 @@ const ProductManagement = () => {
                 })
               ) : (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center text-gray-500">
+                  <td colSpan={6} className="p-8 text-center text-gray-500">
                     No products found.
                   </td>
                 </tr>

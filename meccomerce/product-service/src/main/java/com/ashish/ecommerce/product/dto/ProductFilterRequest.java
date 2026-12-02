@@ -23,6 +23,7 @@ public class ProductFilterRequest {
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
     private String sortBy; // price_asc, price_desc, newest
+    private Boolean includeInactive;
     private Integer page;
     private Integer sizePerPage;
 }

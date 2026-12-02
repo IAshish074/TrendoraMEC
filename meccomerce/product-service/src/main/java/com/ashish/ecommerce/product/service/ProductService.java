@@ -50,7 +50,9 @@ public class ProductService {
         Specification<Product> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            predicates.add(cb.equal(root.get("isActive"), true));
+            if (!Boolean.TRUE.equals(filter.getIncludeInactive())) {
+                predicates.add(cb.equal(root.get("isActive"), true));
+            }
 
             if (filter.getSearch() != null && !filter.getSearch().isBlank()) {
                 String searchLike = "%" + filter.getSearch().trim().toLowerCase() + "%";
@@ -115,11 +117,7 @@ public class ProductService {
             throw new ApiException("SKU already exists: " + request.getSku(), 409);
         }
 
-        Category category = null;
-        if (request.getCategoryId() != null) {
-            category = categoryRepository.findById(request.getCategoryId())
-                    .orElseThrow(() -> new ApiException("Category not found with ID: " + request.getCategoryId(), 404));
-        }
+        Category category = resolveCategory(request.getCategoryId(), request.getCategory());
 
         Product product = Product.builder()
                 .sku(request.getSku())
@@ -134,7 +132,7 @@ public class ProductService {
                 .sizes(request.getSizes() != null ? String.join(",", request.getSizes()) : null)
                 .colors(request.getColors() != null ? String.join(",", request.getColors()) : null)
                 .isFeatured(request.isFeatured())
-                .isActive(true)
+                .isActive(request.getIsActive() != null ? request.getIsActive() : true)
                 .build();
 
         if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
@@ -159,6 +157,16 @@ public class ProductService {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Product not found with ID: " + id, 404));
 
+        if (request.getSku() != null && !request.getSku().isBlank()) {
+            String trimmedSku = request.getSku().trim();
+            if (!trimmedSku.equals(product.getSku())) {
+                if (productRepository.existsBySku(trimmedSku)) {
+                    throw new ApiException("SKU already exists: " + trimmedSku, 409);
+                }
+                product.setSku(trimmedSku);
+            }
+        }
+
         if (request.getName() != null) product.setName(request.getName());
         if (request.getDescription() != null) product.setDescription(request.getDescription());
         if (request.getPrice() != null) product.setPrice(request.getPrice());
@@ -169,20 +177,26 @@ public class ProductService {
         if (request.getSizes() != null) product.setSizes(String.join(",", request.getSizes()));
         if (request.getColors() != null) product.setColors(String.join(",", request.getColors()));
         if (request.getIsFeatured() != null) product.setFeatured(request.getIsFeatured());
-        if (request.getIsActive() != null) product.setActive(request.getIsActive());
+        if (request.getIsActive() != null) {
+            product.setActive(request.getIsActive());
+        } else if (request.getStatus() != null && !request.getStatus().isBlank()) {
+            product.setActive(parseActiveStatus(request.getStatus()));
+        }
 
-        if (request.getCategoryId() != null) {
-            Category category = categoryRepository.findById(request.getCategoryId())
-                    .orElseThrow(() -> new ApiException("Category not found with ID: " + request.getCategoryId(), 404));
-            product.setCategory(category);
+        if (request.getCategoryId() != null || (request.getCategory() != null && !request.getCategory().isBlank())) {
+            product.setCategory(resolveCategory(request.getCategoryId(), request.getCategory()));
         }
 
         if (request.getImageUrls() != null) {
             product.getImages().clear();
-            for (int i = 0; i < request.getImageUrls().size(); i++) {
+            List<String> validUrls = request.getImageUrls().stream()
+                    .filter(u -> u != null && !u.isBlank())
+                    .map(String::trim)
+                    .collect(Collectors.toList());
+            for (int i = 0; i < validUrls.size(); i++) {
                 product.getImages().add(ProductImage.builder()
                         .product(product)
-                        .url(request.getImageUrls().get(i))
+                        .url(validUrls.get(i))
                         .isPrimary(i == 0)
                         .displayOrder(i)
                         .build());
@@ -191,6 +205,58 @@ public class ProductService {
 
         Product saved = productRepository.save(product);
         return mapToResponse(saved);
+    }
+
+    @Transactional
+    public ProductResponse updateProductStatus(Long id, UpdateProductStatusRequest request) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ApiException("Product not found with ID: " + id, 404));
+
+        boolean targetActive;
+        if (request.getIsActive() != null) {
+            targetActive = request.getIsActive();
+        } else if (request.getStatus() != null && !request.getStatus().isBlank()) {
+            targetActive = parseActiveStatus(request.getStatus());
+        } else {
+            throw new ApiException("Product status (isActive or status) is required", 400);
+        }
+
+        product.setActive(targetActive);
+        Product saved = productRepository.save(product);
+        return mapToResponse(saved);
+    }
+
+    private Category resolveCategory(Long categoryId, String categoryName) {
+        if (categoryId != null) {
+            return categoryRepository.findById(categoryId)
+                    .orElseThrow(() -> new ApiException("Category not found with ID: " + categoryId, 404));
+        }
+        if (categoryName != null && !categoryName.isBlank()) {
+            String trimmed = categoryName.trim();
+            return categoryRepository.findByNameIgnoreCase(trimmed)
+                    .orElseGet(() -> {
+                        String baseSlug = trimmed.toLowerCase().replaceAll("[^a-z0-9]", "-").replaceAll("-+", "-");
+                        String slug = baseSlug.isBlank() ? "category-" + System.currentTimeMillis() : baseSlug;
+                        if (categoryRepository.existsBySlug(slug)) {
+                            slug = slug + "-" + System.currentTimeMillis();
+                        }
+                        return categoryRepository.save(Category.builder()
+                                .name(trimmed)
+                                .slug(slug)
+                                .build());
+                    });
+        }
+        return null;
+    }
+
+    private boolean parseActiveStatus(String status) {
+        String normalized = status.trim().toUpperCase();
+        return switch (normalized) {
+            case "ACTIVE", "TRUE", "ENABLED", "AVAILABLE" -> true;
+            case "INACTIVE", "FALSE", "DISABLED", "UNAVAILABLE" -> false;
+            default -> throw new ApiException(
+                    "Invalid product status: " + status + ". Allowed values: ACTIVE, INACTIVE", 400);
+        };
     }
 
     @Transactional
