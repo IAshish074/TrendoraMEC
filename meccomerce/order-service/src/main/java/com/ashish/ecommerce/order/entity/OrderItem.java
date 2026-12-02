@@ -41,6 +41,6 @@ public class OrderItem {
 
     private String color;
 
-    @Column(name = "image_url")
+    @Column(name = "image_url", columnDefinition = "TEXT")
     private String imageUrl;
 }

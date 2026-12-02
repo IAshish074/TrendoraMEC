@@ -48,6 +48,7 @@ const ProductGrid = ({ products = [], isLoading = false }) => {
                 <img
                   src={imageUrl}
                   alt={product.images?.[0]?.altText || product.name || "Product"}
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition duration-300"
                 />
               </div>

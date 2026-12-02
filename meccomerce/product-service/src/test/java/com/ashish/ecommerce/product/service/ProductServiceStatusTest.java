@@ -1,6 +1,7 @@
 package com.ashish.ecommerce.product.service;
 
 import com.ashish.ecommerce.common.exception.ApiException;
+import com.ashish.ecommerce.product.dto.CreateProductRequest;
 import com.ashish.ecommerce.product.dto.ProductResponse;
 import com.ashish.ecommerce.product.dto.UpdateProductRequest;
 import com.ashish.ecommerce.product.dto.UpdateProductStatusRequest;
@@ -15,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -101,6 +103,35 @@ class ProductServiceStatusTest {
         assertFalse(updated.isActive());
         assertEquals("Top Wear", updated.getCategoryName());
         assertEquals(3L, updated.getCategoryId());
+    }
+
+    @Test
+    void createProductPreservesLongUrlsAndDeviceDataUrls() {
+        String longUrl = "https://cdn.example.com/images/" + "a".repeat(600) + ".jpg";
+        String dataUrl = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/";
+
+        CreateProductRequest request = CreateProductRequest.builder()
+                .sku("TR-IMG-01")
+                .name("Test Image Product")
+                .description("Testing live url and data url images")
+                .price(new BigDecimal("29.99"))
+                .imageUrls(List.of(longUrl, "  ", dataUrl))
+                .build();
+
+        when(productRepository.existsBySku("TR-IMG-01")).thenReturn(false);
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> {
+            Product p = inv.getArgument(0);
+            p.setId(99L);
+            return p;
+        });
+
+        ProductResponse created = productService.createProduct(request);
+
+        assertEquals(2, created.getImages().size());
+        assertEquals(longUrl, created.getImages().get(0).getUrl());
+        assertTrue(created.getImages().get(0).isPrimary());
+        assertEquals(dataUrl, created.getImages().get(1).getUrl());
+        assertFalse(created.getImages().get(1).isPrimary());
     }
 }
 

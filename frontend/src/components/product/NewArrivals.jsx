@@ -149,6 +149,7 @@ const NewArrivals = () => {
                 <img
                   src={imageUrl}
                   alt={product.images?.[0]?.altText || product.name}
+                  referrerPolicy="no-referrer"
                   className="w-full h-[500px] object-cover rounded-lg"
                   draggable="false"
                 />

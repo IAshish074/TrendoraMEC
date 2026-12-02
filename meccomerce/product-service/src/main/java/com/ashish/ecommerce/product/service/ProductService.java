@@ -137,10 +137,14 @@ public class ProductService {
 
         if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
             List<ProductImage> images = new ArrayList<>();
-            for (int i = 0; i < request.getImageUrls().size(); i++) {
+            List<String> validUrls = request.getImageUrls().stream()
+                    .filter(u -> u != null && !u.isBlank())
+                    .map(String::trim)
+                    .collect(Collectors.toList());
+            for (int i = 0; i < validUrls.size(); i++) {
                 images.add(ProductImage.builder()
                         .product(product)
-                        .url(request.getImageUrls().get(i))
+                        .url(validUrls.get(i))
                         .isPrimary(i == 0)
                         .displayOrder(i)
                         .build());

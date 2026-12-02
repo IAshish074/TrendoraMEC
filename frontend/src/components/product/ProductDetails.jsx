@@ -127,6 +127,7 @@ const ProductDetails = () => {
                   key={index}
                   src={image.url}
                   alt={image.altText || `Thumbnail ${index}`}
+                  referrerPolicy="no-referrer"
                   onClick={() => setMainImage(image.url)}
                   className={`w-20 h-20 object-cover rounded-lg cursor-pointer border ${
                     mainImage === image.url ? "border-black border-2" : "border-gray-200"
@@ -142,6 +143,7 @@ const ProductDetails = () => {
               <img
                 src={mainImage || "https://picsum.photos/450/450?random=1"}
                 alt={product.name}
+                referrerPolicy="no-referrer"
                 className="w-full h-[450px] object-cover rounded-lg bg-gray-100"
               />
             </div>
@@ -154,6 +156,7 @@ const ProductDetails = () => {
                     key={index}
                     src={image.url}
                     alt={image.altText || `Thumbnail ${index}`}
+                    referrerPolicy="no-referrer"
                     onClick={() => setMainImage(image.url)}
                     className={`w-20 h-20 object-cover rounded-lg cursor-pointer border ${
                       mainImage === image.url ? "border-black border-2" : "border-gray-200"
